@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -110,12 +111,7 @@ func (r *runner) restore(ctx context.Context, opts *RestoreOptions) (*RestoreRes
 		// point has no clock, and the instant the station settings are written
 		// the device starts leaving it, so any further write there races a device
 		// that is dropping the connection. The full restore follows on the LAN.
-		r.step("writing WiFi settings")
-		res.Restore, restoreErr = r.restoreDevice(ctx, r.apAddr, "", generation, opts, passOptions{
-			override:      &join,
-			networkOnly:   true,
-			skipClockWait: true,
-		})
+		res.Restore, restoreErr = r.writeStationAtAP(ctx, generation, opts, &join)
 		if restoreErr != nil {
 			return restoreErr
 		}
@@ -157,6 +153,28 @@ func (r *runner) restore(ctx context.Context, opts *RestoreOptions) (*RestoreRes
 			conf.addr, lanErr)
 	}
 	return res, nil
+}
+
+// writeStationAtAP writes the station settings to the device at its access
+// point. A write the device refused is returned as an error: the device then
+// has no network to join, so rebooting it and waiting for it on the LAN cannot
+// succeed.
+func (r *runner) writeStationAtAP(
+	ctx context.Context,
+	generation int,
+	opts *RestoreOptions,
+	join *Network,
+) (*backup.RestoreResult, error) {
+	r.step("writing WiFi settings")
+	res, err := r.restoreDevice(ctx, r.apAddr, "", generation, opts, passOptions{
+		override:      join,
+		networkOnly:   true,
+		skipClockWait: true,
+	})
+	if err == nil && res != nil && !res.Success {
+		err = errors.Join(res.Errors...)
+	}
+	return res, err
 }
 
 // fullRestoreOnLAN applies the complete configuration at the device's LAN address

@@ -788,3 +788,25 @@ func TestExportedEntryPoints_NilOptions(t *testing.T) {
 		t.Errorf("Inspect(nil): err = %v, want ErrInvalidParam", err)
 	}
 }
+
+// A device that refuses the station settings never leaves its access point, so
+// the run ends with the refusal and neither reboots the device nor waits for it.
+func TestRestore_Gen2WiFiRefusedAtAP(t *testing.T) {
+	t.Parallel()
+	d := newFakeDevice(t, 2)
+	d.failMethod = "WiFi.SetConfig"
+	s := homeScanner()
+	r := testRunner(t, s, d.addr())
+
+	_, err := r.restore(context.Background(), &RestoreOptions{
+		APSSID: fakeAPSSID, Backup: testBackup(2),
+		Network: Network{StaticIP: d.addr(), Gateway: "192.0.2.1", Netmask: "255.255.255.0"},
+	})
+	if err == nil || errors.Is(err, ErrNotRejoined) || !strings.Contains(err.Error(), "WiFi") {
+		t.Fatalf("err = %v, want the device's WiFi refusal", err)
+	}
+	if d.called("Shelly.Reboot") {
+		t.Errorf("methods = %v, want no reboot after a refused write", d.rpcMethods)
+	}
+	assertReturnedHome(t, s, fakeAPSSID)
+}

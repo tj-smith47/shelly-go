@@ -2180,3 +2180,70 @@ func TestMigrator_ValidateMigration_VersionMismatch(t *testing.T) {
 		t.Error("ValidateMigration() should be valid when only version differs")
 	}
 }
+
+// A Gen2+ device refuses the whole WiFi.SetConfig call when a station block
+// names an ssid without a pass, and WiFi.GetConfig never returns the pass.
+func TestManager_Restore_WiFiStationWithoutPassphrase(t *testing.T) {
+	tests := []struct {
+		name     string
+		wifi     string
+		want     string
+		warnings int
+	}{
+		{
+			name: "unused second station",
+			wifi: `{"sta":{"ssid":"Home","pass":"secret","enable":true},"sta1":{"ssid":null,"enable":false,"ipv4mode":"dhcp"}}`,
+			want: `{"sta":{"enable":true,"pass":"secret","ssid":"Home"},"sta1":{"enable":false,"ipv4mode":"dhcp"}}`,
+		},
+		{
+			name:     "secured station read back from a device",
+			wifi:     `{"sta":{"ssid":"Home","is_open":false,"enable":true,"ipv4mode":"static","ip":"192.0.2.7"}}`,
+			want:     `{"sta":{"enable":true,"ip":"192.0.2.7","ipv4mode":"static","is_open":false}}`,
+			warnings: 1,
+		},
+		{
+			name: "open station",
+			wifi: `{"sta":{"ssid":"Cafe","is_open":true,"enable":true}}`,
+			want: `{"sta":{"enable":true,"is_open":true,"pass":"","ssid":"Cafe"}}`,
+		},
+		{
+			name: "access point name is left alone",
+			wifi: `{"ap":{"ssid":"ShellyPlus1-AABBCC","is_open":true,"enable":false}}`,
+			want: `{"ap":{"enable":false,"is_open":true,"ssid":"ShellyPlus1-AABBCC"}}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent string
+			tr := &mockTransport{
+				callFunc: func(_ context.Context, req transport.RPCRequest) (json.RawMessage, error) {
+					if req.GetMethod() == "WiFi.SetConfig" {
+						var p struct {
+							Config map[string]any `json:"config"`
+						}
+						if err := json.Unmarshal(req.GetParams(), &p); err != nil {
+							t.Errorf("params: %v", err)
+						}
+						b, _ := json.Marshal(p.Config) //nolint:errcheck // a decoded map always encodes
+						sent = string(b)
+					}
+					return jsonrpcResponse(`{"restart_required":true}`)
+				},
+			}
+			data, err := json.Marshal(&Backup{Version: BackupVersion, WiFi: json.RawMessage(tt.wifi)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := New(rpc.NewClient(tr)).Restore(context.Background(), data, &RestoreOptions{RestoreWiFi: true})
+			if err != nil {
+				t.Fatalf("Restore: %v", err)
+			}
+			if sent != tt.want {
+				t.Errorf("WiFi.SetConfig config = %s, want %s", sent, tt.want)
+			}
+			if len(result.Warnings) != tt.warnings {
+				t.Errorf("warnings = %v, want %d", result.Warnings, tt.warnings)
+			}
+		})
+	}
+}

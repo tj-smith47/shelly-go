@@ -299,7 +299,16 @@ func (m *Manager) restoreOptionalConfigs(
 	result *RestoreResult,
 ) {
 	if opts.RestoreWiFi && backup.WiFi != nil {
-		if _, err := m.client.Call(ctx, "WiFi.SetConfig", map[string]any{paramConfig: backup.WiFi}); err != nil {
+		wifi, kept, err := gen2WiFiForDevice(backup.WiFi)
+		for _, station := range kept {
+			result.Warnings = append(result.Warnings, fmt.Sprintf(
+				"WiFi: the network name of %s was not written because the backup holds no passphrase for it; "+
+					"the device keeps the network it has", station))
+		}
+		if err == nil {
+			_, err = m.client.Call(ctx, "WiFi.SetConfig", map[string]any{paramConfig: wifi})
+		}
+		if err != nil {
 			result.Errors = append(result.Errors, fmt.Errorf("WiFi: %w", err))
 		} else {
 			result.RestartRequired = true
@@ -328,6 +337,41 @@ func (m *Manager) restoreOptionalConfigs(
 			result.RestartRequired = true
 		}
 	}
+}
+
+// gen2WiFiForDevice returns the WiFi config blob (the WiFi.GetConfig result) in
+// the form WiFi.SetConfig takes. A Gen2+ device refuses the whole call when a
+// station block names an ssid without a pass, and WiFi.GetConfig never returns
+// the pass. So a station with an ssid and no pass has the ssid removed, which
+// leaves the device's own network in place, unless the station is open, where
+// the empty pass is added. kept lists the stations whose network name was
+// removed; an unused station, whose ssid is null, is not listed.
+func gen2WiFiForDevice(blob json.RawMessage) (wifi map[string]any, kept []string, err error) {
+	if err := json.Unmarshal(blob, &wifi); err != nil {
+		return nil, nil, fmt.Errorf("parse WiFi config: %w", err)
+	}
+	for _, station := range []string{"sta", "sta1"} {
+		block, ok := wifi[station].(map[string]any)
+		if !ok {
+			continue
+		}
+		ssid, named := block["ssid"]
+		if _, hasPass := block["pass"]; !named || hasPass {
+			continue
+		}
+		name, _ := ssid.(string)           //nolint:errcheck // a null ssid is the empty name
+		open, _ := block["is_open"].(bool) //nolint:errcheck // absent means secured
+		switch {
+		case name != "" && open:
+			block["pass"] = ""
+		case name != "":
+			delete(block, "ssid")
+			kept = append(kept, station)
+		default:
+			delete(block, "ssid")
+		}
+	}
+	return wifi, kept, nil
 }
 
 // restoreComplexItems restores schedules, webhooks, scripts, and KVS.
