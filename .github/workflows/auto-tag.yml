@@ -24,5 +24,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           INITIAL_VERSION: 0.1.0
           RELEASE_BRANCHES: master
-          TAG_CONTEXT: branch
+          # "branch" orders tags by committer date, which an annotated tag
+          # lacks, so it sorts every annotated tag last and bumps from the
+          # newest lightweight one. "repo" orders all tags by version.
+          TAG_CONTEXT: repo
           WITH_V: true
