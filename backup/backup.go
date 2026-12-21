@@ -31,6 +31,10 @@ const (
 	componentSys   = "sys"
 )
 
+// wifiStation is the key of the primary station in a WiFi config, on every
+// generation.
+const wifiStation = "sta"
+
 // RPC parameter names used by more than one call.
 const (
 	paramConfig = "config"
@@ -350,7 +354,7 @@ func gen2WiFiForDevice(blob json.RawMessage) (wifi map[string]any, kept []string
 	if err := json.Unmarshal(blob, &wifi); err != nil {
 		return nil, nil, fmt.Errorf("parse WiFi config: %w", err)
 	}
-	for _, station := range []string{"sta", "sta1"} {
+	for _, station := range []string{wifiStation, "sta1"} {
 		block, ok := wifi[station].(map[string]any)
 		if !ok {
 			continue

@@ -1082,7 +1082,7 @@ func applyGen1WhiteState(ctx context.Context, dev *gen1.Device, bkp *Backup, res
 func marshalGen1WiFi(settings *gen1.Settings) json.RawMessage {
 	wifi := map[string]any{}
 	if settings.WiFiSta != nil {
-		wifi["sta"] = settings.WiFiSta
+		wifi[wifiStation] = settings.WiFiSta
 	}
 	if settings.WiFiSta1 != nil {
 		wifi["sta1"] = settings.WiFiSta1

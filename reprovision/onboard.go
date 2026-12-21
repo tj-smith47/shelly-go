@@ -189,18 +189,26 @@ func (res *OnboardResult) warnNotReachable(requested []string) {
 	}
 }
 
+// The names OnboardResult.Applied and its warnings give the settings written
+// once the device is on the LAN.
+const (
+	settingName     = "name"
+	settingTimezone = "timezone"
+	settingCloud    = "cloud"
+)
+
 // requested lists the settings asked for, named as OnboardResult.Applied names
 // them.
 func (o identityOptions) requested() []string {
 	var out []string
 	if o.name != "" {
-		out = append(out, "name")
+		out = append(out, settingName)
 	}
 	if o.tz != "" {
-		out = append(out, "timezone")
+		out = append(out, settingTimezone)
 	}
 	if o.disableCloud {
-		out = append(out, "cloud")
+		out = append(out, settingCloud)
 	}
 	return out
 }
@@ -227,9 +235,9 @@ func (r *runner) applyIdentity(ctx context.Context, res *OnboardResult, addr, if
 		connErr = r.withGen1(ctx, addr, iface, func(d *gen1.Device, _ string) error {
 			run(func(what string) error {
 				switch what {
-				case "name":
+				case settingName:
 					return d.SetName(ctx, r.identity.name)
-				case "timezone":
+				case settingTimezone:
 					return d.SetTimezone(ctx, r.identity.tz)
 				default:
 					return d.SetCloud(ctx, false)
@@ -242,11 +250,11 @@ func (r *runner) applyIdentity(ctx context.Context, res *OnboardResult, addr, if
 			sys := components.NewSys(c)
 			run(func(what string) error {
 				switch what {
-				case "name":
+				case settingName:
 					return sys.SetConfig(ctx, &components.SysConfig{
 						Device: &components.SysDeviceConfig{Name: &r.identity.name},
 					})
-				case "timezone":
+				case settingTimezone:
 					return sys.SetConfig(ctx, &components.SysConfig{
 						Location: &components.SysLocationConfig{TZ: &r.identity.tz},
 					})
