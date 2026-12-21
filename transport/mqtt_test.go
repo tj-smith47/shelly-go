@@ -535,6 +535,7 @@ func (c *mockClient) SubscribeMultiple(filters map[string]byte, callback mqtt.Me
 }
 func (c *mockClient) Unsubscribe(topics ...string) mqtt.Token             { return &mockToken{} }
 func (c *mockClient) AddRoute(topic string, callback mqtt.MessageHandler) {}
+func (c *mockClient) DeleteRoute(topic string)                            {}
 func (c *mockClient) OptionsReader() mqtt.ClientOptionsReader             { return mqtt.ClientOptionsReader{} }
 
 func TestMQTT_onConnectWithMock(t *testing.T) {

@@ -561,6 +561,7 @@ func (c *mockClientConnected) Unsubscribe(topics ...string) mqtt.Token {
 	return &mockTokenError{err: c.subscribeErr}
 }
 func (c *mockClientConnected) AddRoute(topic string, callback mqtt.MessageHandler) {}
+func (c *mockClientConnected) DeleteRoute(topic string)                            {}
 func (c *mockClientConnected) OptionsReader() mqtt.ClientOptionsReader {
 	return mqtt.ClientOptionsReader{}
 }
