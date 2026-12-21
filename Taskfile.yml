@@ -251,9 +251,13 @@ tasks:
       MODIFIED_PRE:
         sh: git diff --name-only
     cmds:
+      # The commit message arrives as CLI_ARGS, which the test task hands to
+      # go test; with it go test ran the root package only and passed.
       - task: fmt
       - task: lint
       - task: test
+        vars:
+          CLI_ARGS: ""
       - task: build
       - task: _commit:restage
         vars:
